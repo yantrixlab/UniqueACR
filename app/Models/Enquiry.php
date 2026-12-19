@@ -8,15 +8,18 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['name', 'phone', 'email', 'message', 'source_type', 'source_id', 'preferred_date', 'preferred_time', 'status'])]
+#[Fillable(['name', 'phone', 'email', 'message', 'service_type', 'source_type', 'source_id', 'preferred_date', 'preferred_time', 'status'])]
 class Enquiry extends Model
 {
+    use SoftDeletes;
+
     public const SERVICE_BOOKING = 'service_booking';
 
     protected $appends = ['requested_service'];
 
-    protected $hidden = ['requestedServiceRecord', 'views'];
+    protected $hidden = ['requestedServiceRecord', 'views', 'deleter', 'deleted_batch'];
 
     protected function casts(): array
     {
@@ -34,6 +37,12 @@ class Enquiry extends Model
     public function views(): HasMany
     {
         return $this->hasMany(EnquiryView::class);
+    }
+
+    /** The admin user who moved this enquiry to the trash. */
+    public function deleter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'deleted_by');
     }
 
     public function isBooking(): bool

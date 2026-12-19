@@ -35,6 +35,23 @@
             android:name=".ui.enquiries.EnquiryDetailActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.trash.TrashActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.clear.ClearEnquiriesActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.sounds.SoundSettingsActivity"
+            android:exported="false" />
+
+        <!-- Lets the app choose the alert sound per service type before a booking push is shown. -->
+        <meta-data
+            android:name="com.onesignal.NotificationServiceExtension"
+            android:value="com.uniqueacr.admin.AlertNotificationServiceExtension" />
+
     </application>
 
 </manifest>

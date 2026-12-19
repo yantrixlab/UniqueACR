@@ -5,9 +5,14 @@ namespace App\Filament\Resources\Enquiries\Tables;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -26,6 +31,10 @@ class EnquiriesTable
                     ->label('Email address')
                     ->searchable(),
                 TextColumn::make('source_type')
+                    ->searchable(),
+                TextColumn::make('service_type')
+                    ->label('Service type')
+                    ->placeholder('—')
                     ->searchable(),
                 TextColumn::make('requested_service')
                     ->label('Service')
@@ -53,6 +62,7 @@ class EnquiriesTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                TrashedFilter::make(),
                 SelectFilter::make('source_type')
                     ->label('Type')
                     ->options([
@@ -67,10 +77,14 @@ class EnquiriesTable
             ])
             ->recordActions([
                 EditAction::make(),
+                RestoreAction::make(),
+                ForceDeleteAction::make(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
+                    RestoreBulkAction::make(),
+                    ForceDeleteBulkAction::make(),
                 ]),
             ]);
     }

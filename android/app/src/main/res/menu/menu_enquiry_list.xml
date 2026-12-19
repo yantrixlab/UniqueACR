@@ -1,8 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
+    <!-- Super admins only; hidden for other roles in onPrepareOptionsMenu. -->
+    <item
+        android:id="@+id/action_trash"
+        android:icon="@drawable/ic_delete"
+        android:title="@string/action_trash"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_clear"
+        android:icon="@drawable/ic_clear_all"
+        android:title="@string/action_clear_enquiries"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_sound_settings"
+        android:icon="@drawable/ic_music"
+        android:title="@string/action_sound_settings"
+        app:showAsAction="never" />
     <item
         android:id="@+id/action_logout"
         android:title="@string/action_logout"
-        app:showAsAction="always" />
+        app:showAsAction="never" />
 </menu>

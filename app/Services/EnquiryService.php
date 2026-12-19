@@ -42,6 +42,7 @@ class EnquiryService
             'phone' => $payload['phone'],
             'email' => $payload['email'] ?? null,
             'message' => $message,
+            'service_type' => $payload['service_type'] ?? null,
             'source_type' => $payload['source_type'] ?? 'general',
             'source_id' => $service?->id ?? $payload['source_id'] ?? null,
             'preferred_date' => $payload['preferred_date'] ?? null,

@@ -38,6 +38,15 @@ public class Enquiry {
     @SerializedName("seen_by")
     private List<EnquiryViewer> seenBy;
 
+    @SerializedName("service_type")
+    private String serviceType;
+
+    @SerializedName("deleted_at")
+    private String deletedAt;
+
+    @SerializedName("deleted_by_email")
+    private String deletedByEmail;
+
     private String status;
 
     @SerializedName("created_at")
@@ -112,6 +121,23 @@ public class Enquiry {
         }
 
         return (preferredTime == null || preferredTime.isEmpty()) ? date : date + " · " + preferredTime;
+    }
+
+    public boolean isBooking() {
+        return "service_booking".equals(sourceType);
+    }
+
+    /** What the customer picked as the kind of work (Repair, AMC, …); null when not recorded. */
+    public String getServiceType() {
+        return (serviceType == null || serviceType.isEmpty()) ? null : serviceType;
+    }
+
+    public String getDeletedAt() {
+        return deletedAt;
+    }
+
+    public String getDeletedByEmail() {
+        return deletedByEmail;
     }
 
     public String getStatus() {

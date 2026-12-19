@@ -18,6 +18,7 @@ class EnquiryController extends Controller
             'phone' => $request->string('phone')->toString(),
             'email' => $request->string('email')->toString() ?: null,
             'message' => $request->string('message')->toString(),
+            'service_type' => $request->validated('service_type'),
             'source_type' => $request->string('source_type')->toString() ?: 'general',
             'source_id' => $request->integer('source_id') ?: null,
             'preferred_date' => $request->validated('preferred_date'),

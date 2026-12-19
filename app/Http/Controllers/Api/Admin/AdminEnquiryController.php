@@ -71,10 +71,33 @@ class AdminEnquiryController extends Controller
         return response()->json(['data' => $enquiry]);
     }
 
-    public function destroy(Enquiry $enquiry): JsonResponse
+    /** Any admin user can remove an enquiry; it goes to the trash (visible to super admins) and can be undone. */
+    public function destroy(Request $request, Enquiry $enquiry): JsonResponse
     {
+        $enquiry->forceFill(['deleted_by' => $request->user()->id])->save();
         $enquiry->delete();
 
-        return response()->json(['message' => 'Enquiry deleted']);
+        return response()->json(['message' => 'Enquiry moved to trash', 'id' => $enquiry->id]);
+    }
+
+    /**
+     * Undo for a delete. Super admins can restore anything; everyone else only what they removed
+     * themselves in the last couple of minutes (the app's undo countdown is 10 seconds).
+     */
+    public function restore(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        $enquiry = Enquiry::onlyTrashed()->findOrFail($id);
+
+        $ownRecentDelete = $enquiry->deleted_by === $user->id
+            && $enquiry->deleted_at->greaterThan(now()->subMinutes(2));
+
+        abort_unless($user->isSuperAdmin() || $ownRecentDelete, 403, 'You can only undo your own recent deletes.');
+
+        $enquiry->deleted_by = null;
+        $enquiry->deleted_batch = null;
+        $enquiry->restore();
+
+        return response()->json(['message' => 'Enquiry restored', 'data' => $enquiry]);
     }
 }

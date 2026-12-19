@@ -1,6 +1,10 @@
 package com.uniqueacr.admin.ui.enquiries;
 
 import android.content.Intent;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -10,9 +14,12 @@ import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.ContextCompat;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -28,6 +35,10 @@ import com.uniqueacr.admin.model.PaginatedResponse;
 import com.uniqueacr.admin.network.ApiClient;
 import com.uniqueacr.admin.network.ApiService;
 import com.uniqueacr.admin.network.AuthInterceptor;
+import com.uniqueacr.admin.ui.clear.ClearEnquiriesActivity;
+import com.uniqueacr.admin.ui.common.UndoBar;
+import com.uniqueacr.admin.ui.sounds.SoundSettingsActivity;
+import com.uniqueacr.admin.ui.trash.TrashActivity;
 import com.uniqueacr.admin.ui.login.LoginActivity;
 import com.uniqueacr.admin.util.RoleLabel;
 import com.uniqueacr.admin.util.SessionManager;
@@ -59,6 +70,23 @@ public class EnquiryListActivity extends AppCompatActivity implements AuthInterc
     private boolean isLoading = false;
     // Bumped on every refresh/tab switch so a slow response for a previous tab is ignored.
     private int loadGeneration = 0;
+
+    // Result of the "clear by service type" screen: lets us offer an undo for the whole batch.
+    private final ActivityResultLauncher<Intent> clearLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                Intent data = result.getData();
+                if (result.getResultCode() != RESULT_OK || data == null) {
+                    return;
+                }
+                String batch = data.getStringExtra(ClearEnquiriesActivity.RESULT_BATCH);
+                int cleared = data.getIntExtra(ClearEnquiriesActivity.RESULT_COUNT, 0);
+                loadEnquiries(1, true);
+                loadStats();
+                if (batch != null && cleared > 0) {
+                    UndoBar.show(this, getString(R.string.enquiries_moved_to_trash, cleared), () -> undoClear(batch));
+                }
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -97,20 +125,23 @@ public class EnquiryListActivity extends AppCompatActivity implements AuthInterc
             }
         });
 
-        boolean canDelete = SessionManager.getInstance(this).isSuperAdmin();
+        // Every admin role can remove an enquiry; it goes to the trash (super admins) and can be undone.
+        boolean canDelete = true;
         adapter = new EnquiryAdapter(
                 enquiry -> {
                     Intent intent = new Intent(this, EnquiryDetailActivity.class);
                     intent.putExtra(EnquiryDetailActivity.EXTRA_ENQUIRY_ID, enquiry.getId());
                     startActivity(intent);
                 },
-                this::confirmDeleteEnquiry,
+                this::deleteEnquiry,
                 canDelete
         );
 
         LinearLayoutManager layoutManager = new LinearLayoutManager(this);
         recyclerView.setLayoutManager(layoutManager);
         recyclerView.setAdapter(adapter);
+        WindowInsetsHelper.padBottomForNavigationBar(recyclerView);
+        attachSwipeToDelete();
         recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
@@ -152,6 +183,12 @@ public class EnquiryListActivity extends AppCompatActivity implements AuthInterc
     protected void onPause() {
         super.onPause();
         ApiClient.setUnauthorizedListener(null);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        UndoBar.dismissCurrent();
     }
 
     /** Shows who is signed in and their role (email is blank until the profile has been fetched once). */
@@ -281,34 +318,130 @@ public class EnquiryListActivity extends AppCompatActivity implements AuthInterc
         });
     }
 
-    private void confirmDeleteEnquiry(Enquiry enquiry) {
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.confirm_delete_enquiry_title)
-                .setMessage(R.string.confirm_delete_enquiry_message)
-                .setPositiveButton(R.string.action_delete_confirm, (dialog, which) -> deleteEnquiry(enquiry))
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
-    }
-
+    /** Removes the row straight away, then tells the server; the undo bar offers 10 seconds to bring it back. */
     private void deleteEnquiry(Enquiry enquiry) {
+        int index = adapter.removeEnquiry(enquiry.getId());
+        if (index < 0) {
+            return;
+        }
+        updateEmptyState();
+
         ApiClient.getApiService(this).deleteEnquiry(enquiry.getId()).enqueue(new Callback<Void>() {
             @Override
             public void onResponse(Call<Void> call, Response<Void> response) {
-                if (response.isSuccessful()) {
-                    adapter.removeEnquiry(enquiry.getId());
-                    emptyText.setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
-                    loadStats();
-                    Toast.makeText(EnquiryListActivity.this, R.string.enquiry_deleted, Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(EnquiryListActivity.this, R.string.error_deleting_enquiry, Toast.LENGTH_SHORT).show();
+                if (!response.isSuccessful()) {
+                    restoreRow(index, enquiry);
+                    return;
                 }
+                loadStats();
+                int message = enquiry.isBooking() ? R.string.booking_moved_to_trash : R.string.enquiry_moved_to_trash;
+                UndoBar.show(EnquiryListActivity.this, getString(message), () -> undoDelete(enquiry, index));
             }
 
             @Override
             public void onFailure(Call<Void> call, Throwable t) {
-                Toast.makeText(EnquiryListActivity.this, R.string.error_deleting_enquiry, Toast.LENGTH_SHORT).show();
+                restoreRow(index, enquiry);
             }
         });
+    }
+
+    /** The server did not accept the delete, so put the row back where it was. */
+    private void restoreRow(int index, Enquiry enquiry) {
+        adapter.insertEnquiry(index, enquiry);
+        updateEmptyState();
+        Toast.makeText(this, R.string.error_deleting_enquiry, Toast.LENGTH_SHORT).show();
+    }
+
+    private void undoDelete(Enquiry enquiry, int index) {
+        ApiClient.getApiService(this).restoreEnquiry(enquiry.getId()).enqueue(new Callback<ApiService.EnquiryResponse>() {
+            @Override
+            public void onResponse(Call<ApiService.EnquiryResponse> call, Response<ApiService.EnquiryResponse> response) {
+                if (!response.isSuccessful()) {
+                    Toast.makeText(EnquiryListActivity.this, R.string.error_restoring, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                boolean onThisTab = enquiry.isBooking() == TYPE_BOOKING.equals(currentType);
+                if (onThisTab) {
+                    adapter.insertEnquiry(index, enquiry);
+                    recyclerView.smoothScrollToPosition(Math.min(index, Math.max(0, adapter.getItemCount() - 1)));
+                }
+                updateEmptyState();
+                loadStats();
+                Toast.makeText(EnquiryListActivity.this, R.string.restored, Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onFailure(Call<ApiService.EnquiryResponse> call, Throwable t) {
+                Toast.makeText(EnquiryListActivity.this, R.string.error_restoring, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void undoClear(String batch) {
+        ApiClient.getApiService(this).restoreBatch(new ApiService.BatchRequest(batch)).enqueue(new Callback<Void>() {
+            @Override
+            public void onResponse(Call<Void> call, Response<Void> response) {
+                if (!response.isSuccessful()) {
+                    Toast.makeText(EnquiryListActivity.this, R.string.error_restoring, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                loadEnquiries(1, true);
+                loadStats();
+                Toast.makeText(EnquiryListActivity.this, R.string.restored, Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onFailure(Call<Void> call, Throwable t) {
+                Toast.makeText(EnquiryListActivity.this, R.string.error_restoring, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void updateEmptyState() {
+        emptyText.setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
+    }
+
+    /** Swiping a card away deletes it (with the same undo as the delete button). */
+    private void attachSwipeToDelete() {
+        Drawable trashIcon = ContextCompat.getDrawable(this, R.drawable.ic_delete);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(ContextCompat.getColor(this, R.color.colorError));
+        float density = getResources().getDisplayMetrics().density;
+
+        ItemTouchHelper.SimpleCallback callback = new ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT) {
+            @Override
+            public boolean onMove(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder from, @NonNull RecyclerView.ViewHolder to) {
+                return false;
+            }
+
+            @Override
+            public void onSwiped(@NonNull RecyclerView.ViewHolder holder, int direction) {
+                int position = holder.getBindingAdapterPosition();
+                if (position != RecyclerView.NO_POSITION) {
+                    deleteEnquiry(adapter.getEnquiryAt(position));
+                }
+            }
+
+            @Override
+            public void onChildDraw(@NonNull Canvas canvas, @NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder holder,
+                                    float dX, float dY, int actionState, boolean isCurrentlyActive) {
+                View item = holder.itemView;
+                if (dX != 0 && trashIcon != null) {
+                    RectF background = new RectF(item.getLeft(), item.getTop() + 6 * density, item.getRight(), item.getBottom() - 6 * density);
+                    paint.setAlpha((int) (255 * Math.min(1f, Math.abs(dX) / (item.getWidth() * 0.35f))));
+                    canvas.drawRoundRect(background, 16 * density, 16 * density, paint);
+
+                    int size = (int) (26 * density);
+                    int margin = (int) (28 * density);
+                    int top = item.getTop() + (item.getHeight() - size) / 2;
+                    int left = dX > 0 ? item.getLeft() + margin : item.getRight() - margin - size;
+                    trashIcon.setBounds(left, top, left + size, top + size);
+                    trashIcon.draw(canvas);
+                }
+                super.onChildDraw(canvas, rv, holder, dX, dY, actionState, isCurrentlyActive);
+            }
+        };
+        new ItemTouchHelper(callback).attachToRecyclerView(recyclerView);
     }
 
     @Override
@@ -318,8 +451,29 @@ public class EnquiryListActivity extends AppCompatActivity implements AuthInterc
     }
 
     @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        boolean superAdmin = SessionManager.getInstance(this).isSuperAdmin();
+        menu.findItem(R.id.action_trash).setVisible(superAdmin);
+        menu.findItem(R.id.action_clear).setVisible(superAdmin);
+        return super.onPrepareOptionsMenu(menu);
+    }
+
+    @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
-        if (item.getItemId() == R.id.action_logout) {
+        int id = item.getItemId();
+        if (id == R.id.action_trash) {
+            startActivity(new Intent(this, TrashActivity.class));
+            return true;
+        }
+        if (id == R.id.action_clear) {
+            clearLauncher.launch(new Intent(this, ClearEnquiriesActivity.class));
+            return true;
+        }
+        if (id == R.id.action_sound_settings) {
+            startActivity(new Intent(this, SoundSettingsActivity.class));
+            return true;
+        }
+        if (id == R.id.action_logout) {
             logout();
             return true;
         }

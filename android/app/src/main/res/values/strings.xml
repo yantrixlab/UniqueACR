@@ -28,11 +28,7 @@
     <string name="stat_pending_enquiries">Pending enquiries</string>
     <string name="error_loading_enquiries">Could not load enquiries.</string>
     <string name="action_delete">Delete enquiry</string>
-    <string name="confirm_delete_enquiry_title">Delete enquiry?</string>
-    <string name="confirm_delete_enquiry_message">This cannot be undone.</string>
-    <string name="action_delete_confirm">Delete</string>
     <string name="action_cancel">Cancel</string>
-    <string name="enquiry_deleted">Enquiry deleted.</string>
     <string name="error_deleting_enquiry">Could not delete enquiry.</string>
 
     <string name="enquiry_detail_title">Enquiry Detail</string>
@@ -55,4 +51,60 @@
         <item>contacted</item>
         <item>closed</item>
     </string-array>
+
+    <!-- Delete, undo, trash -->
+    <string name="booking_moved_to_trash">Booking moved to trash</string>
+    <string name="enquiry_moved_to_trash">Enquiry moved to trash</string>
+    <string name="enquiries_moved_to_trash">%1$d enquiries moved to trash</string>
+    <string name="action_undo">UNDO</string>
+    <string name="restored">Restored</string>
+    <string name="error_restoring">Could not restore. It may have been removed already.</string>
+    <string name="action_trash">Trash</string>
+    <string name="action_clear_enquiries">Clear by service type</string>
+    <string name="action_sound_settings">Alert sounds</string>
+    <string name="trash_title">Trash</string>
+    <string name="trash_info">Removed bookings and enquiries are kept here until you delete them forever.</string>
+    <string name="trash_empty_title">Trash is empty</string>
+    <string name="trash_empty_subtitle">Anything your team removes will show up here so you can restore it.</string>
+    <string name="trash_count">%1$d in trash</string>
+    <string name="trash_selected">%1$d selected</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_delete_forever">Delete forever</string>
+    <string name="action_select_all">Select all</string>
+    <string name="action_empty_trash">Empty trash</string>
+    <string name="confirm_delete_forever_title">Delete forever?</string>
+    <string name="confirm_delete_forever_message">%1$d item(s) will be permanently deleted. This cannot be undone.</string>
+    <string name="confirm_empty_trash_message">Everything in the trash will be permanently deleted. This cannot be undone.</string>
+    <string name="deleted_forever">Deleted permanently</string>
+    <string name="restored_count">%1$d restored</string>
+    <string name="error_trash_action">That did not work. Please try again.</string>
+    <string name="error_loading_trash">Could not load the trash.</string>
+    <string name="deleted_by_line">Removed by %1$s · %2$s</string>
+    <string name="deleted_by_unknown">someone</string>
+
+    <!-- Clear by service type -->
+    <string name="clear_title">Clear enquiries</string>
+    <string name="clear_intro">Choose which service types to clear. Everything you clear goes to the trash, and you can undo right after.</string>
+    <string name="clear_select_all">Select all service types</string>
+    <string name="clear_none_available">There is nothing to clear right now.</string>
+    <string name="clear_button">Move %1$d to trash</string>
+    <string name="clear_button_idle">Choose service types</string>
+    <string name="clear_confirm_title">Move to trash?</string>
+    <string name="clear_confirm_message">%1$d enquiries will be moved to the trash. You can restore them from there.</string>
+    <string name="clear_confirm_action">Move to trash</string>
+    <string name="error_loading_types">Could not load service types.</string>
+    <string name="action_retry">Retry</string>
+    <string name="error_clearing">Could not clear enquiries. Please try again.</string>
+
+    <!-- Alert sounds -->
+    <string name="sounds_title">Alert sounds</string>
+    <string name="sounds_intro">Pick a different sound for each kind of service booking, so you know what came in without looking.</string>
+    <string name="sounds_default_row">All other bookings</string>
+    <string name="sound_builtin">Built-in booking alert</string>
+    <string name="sound_silent">Silent</string>
+    <string name="sound_use_default">Same as default</string>
+    <string name="sound_phone">Choose from phone…</string>
+    <string name="sound_custom">Custom sound</string>
+    <string name="sound_sheet_title">Sound for %1$s</string>
+    <string name="sounds_note">Sounds apply to new booking alerts on this device. Enquiries that are not bookings keep the normal alert.</string>
 </resources>

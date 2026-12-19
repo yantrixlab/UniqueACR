@@ -1,6 +1,7 @@
 package com.uniqueacr.admin.ui.enquiries;
 
 import android.view.LayoutInflater;
+import android.view.animation.DecelerateInterpolator;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageButton;
@@ -37,7 +38,11 @@ public class EnquiryAdapter extends RecyclerView.Adapter<EnquiryAdapter.EnquiryV
         this.canDelete = canDelete;
     }
 
+    // Rows fade and slide in only on a fresh load; refreshing a list that is already on screen stays still.
+    private int lastAnimatedPosition = -1;
+
     public void setEnquiries(List<Enquiry> newEnquiries) {
+        lastAnimatedPosition = enquiries.isEmpty() ? -1 : Integer.MAX_VALUE;
         enquiries.clear();
         enquiries.addAll(newEnquiries);
         notifyDataSetChanged();
@@ -49,14 +54,27 @@ public class EnquiryAdapter extends RecyclerView.Adapter<EnquiryAdapter.EnquiryV
         notifyItemRangeInserted(start, more.size());
     }
 
-    public void removeEnquiry(long enquiryId) {
+    /** Removes the row and returns where it was (-1 if it was not in the list). */
+    public int removeEnquiry(long enquiryId) {
         for (int i = 0; i < enquiries.size(); i++) {
             if (enquiries.get(i).getId() == enquiryId) {
                 enquiries.remove(i);
                 notifyItemRemoved(i);
-                return;
+                return i;
             }
         }
+        return -1;
+    }
+
+    /** Puts a row back (undo, or a delete that failed) at its old position. */
+    public void insertEnquiry(int position, Enquiry enquiry) {
+        int index = Math.max(0, Math.min(position, enquiries.size()));
+        enquiries.add(index, enquiry);
+        notifyItemInserted(index);
+    }
+
+    public Enquiry getEnquiryAt(int position) {
+        return enquiries.get(position);
     }
 
     @NonNull
@@ -69,6 +87,22 @@ public class EnquiryAdapter extends RecyclerView.Adapter<EnquiryAdapter.EnquiryV
     @Override
     public void onBindViewHolder(@NonNull EnquiryViewHolder holder, int position) {
         holder.bind(enquiries.get(position), listener, deleteListener, canDelete);
+        if (position > lastAnimatedPosition) {
+            lastAnimatedPosition = position;
+            View card = holder.itemView;
+            card.setAlpha(0f);
+            card.setTranslationY(48f);
+            card.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setStartDelay(Math.min(position, 8) * 45L)
+                    .setDuration(320)
+                    .setInterpolator(new DecelerateInterpolator(1.5f))
+                    .start();
+        } else {
+            holder.itemView.setAlpha(1f);
+            holder.itemView.setTranslationY(0f);
+        }
     }
 
     @Override
@@ -105,8 +139,10 @@ public class EnquiryAdapter extends RecyclerView.Adapter<EnquiryAdapter.EnquiryV
             nameText.setText(enquiry.getName());
             phoneText.setText(enquiry.getPhone());
             String service = enquiry.getRequestedService();
-            serviceText.setText(service);
-            serviceText.setVisibility(service == null ? View.GONE : View.VISIBLE);
+            String type = enquiry.getServiceType();
+            String serviceLine = service == null ? type : (type == null ? service : service + " · " + type);
+            serviceText.setText(serviceLine);
+            serviceText.setVisibility(serviceLine == null ? View.GONE : View.VISIBLE);
             String visit = enquiry.getVisitSummary();
             visitText.setText(visit);
             visitText.setVisibility(visit == null ? View.GONE : View.VISIBLE);

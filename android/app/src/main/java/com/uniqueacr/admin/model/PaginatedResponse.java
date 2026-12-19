@@ -12,6 +12,12 @@ public class PaginatedResponse<T> {
     @com.google.gson.annotations.SerializedName("last_page")
     private int lastPage;
 
+    private int total;
+
+    public int getTotal() {
+        return total;
+    }
+
     public List<T> getData() {
         return data;
     }

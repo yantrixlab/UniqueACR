@@ -26,4 +26,9 @@
     <color name="stat_done_bg">#E2F3E4</color>
     <color name="stat_other">#1565C0</color>
     <color name="stat_other_bg">#E0ECFA</color>
+
+    <color name="undo_bar_bg">#FF1F2937</color>
+    <color name="undo_bar_accent">#FF8AB4FF</color>
+    <color name="danger_soft">#FDECEA</color>
+    <color name="selected_soft">#E8F0FE</color>
 </resources>

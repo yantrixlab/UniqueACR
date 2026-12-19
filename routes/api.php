@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\Admin\AdminAuthController;
 use App\Http\Controllers\Api\Admin\AdminEnquiryController;
+use App\Http\Controllers\Api\Admin\AdminEnquiryTrashController;
+use App\Http\Controllers\Api\Admin\AdminServiceTypeController;
 use App\Http\Controllers\Api\BlogPostController;
 use App\Http\Controllers\Api\EnquiryController;
 use App\Http\Controllers\Api\LeadController;
@@ -25,6 +27,16 @@ Route::prefix('admin')->group(function () {
         Route::get('/enquiries/stats', [AdminEnquiryController::class, 'stats']);
         Route::get('/enquiries/{enquiry}', [AdminEnquiryController::class, 'show']);
         Route::patch('/enquiries/{enquiry}', [AdminEnquiryController::class, 'update']);
-        Route::delete('/enquiries/{enquiry}', [AdminEnquiryController::class, 'destroy'])->middleware('super_admin.role');
+        Route::delete('/enquiries/{enquiry}', [AdminEnquiryController::class, 'destroy']);
+        Route::post('/enquiries/{id}/restore', [AdminEnquiryController::class, 'restore'])->whereNumber('id');
+        Route::get('/service-types', [AdminServiceTypeController::class, 'index']);
+
+        Route::middleware('super_admin.role')->group(function () {
+            Route::post('/enquiries/clear', [AdminEnquiryTrashController::class, 'clear']);
+            Route::post('/enquiries/restore-batch', [AdminEnquiryTrashController::class, 'restoreBatch']);
+            Route::get('/trash/enquiries', [AdminEnquiryTrashController::class, 'index']);
+            Route::post('/trash/restore', [AdminEnquiryTrashController::class, 'restoreMany']);
+            Route::delete('/trash', [AdminEnquiryTrashController::class, 'destroyMany']);
+        });
     });
 });
